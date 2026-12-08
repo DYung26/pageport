@@ -47,3 +47,12 @@ test("uses a thin scrollbar and keeps stylesheet braces balanced", () => {
   assert.match(css, /\.scroll-content::-webkit-scrollbar\s*\{[^}]*width:\s*8px;/s);
   assert.equal((css.match(/\{/g) ?? []).length, (css.match(/\}/g) ?? []).length);
 });
+
+
+test("provides a one-click action to save the current window into a folder", async () => {
+  const html = await readFile(new URL("../sidepanel.html", import.meta.url), "utf8");
+  const script = await readFile(new URL("../src/sidepanel.js", import.meta.url), "utf8");
+  assert.match(html, /id="save-window-tabs"[^>]*>Save all<\/button>/);
+  assert.match(script, /type: "SAVE_WINDOW_TABS"/);
+  assert.match(script, /response\.folder/);
+});
