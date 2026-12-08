@@ -5,6 +5,7 @@ const MENU_CLOSE_PAGEPORT = "pageport-close-pageport";
 const MENU_SAVE_PAGE = "pageport-save-page";
 const MESSAGE_SAVE_ACTIVE_PAGE = "SAVE_ACTIVE_PAGE";
 const MESSAGE_SAVE_TAB = "SAVE_TAB";
+const MESSAGE_SAVE_WINDOW_TABS = "SAVE_WINDOW_TABS";
 const MESSAGE_PAGE_SAVE_RESULT = "PAGE_SAVE_RESULT";
 const MESSAGE_GET_ACTIVE_PAGE = "GET_ACTIVE_PAGE";
 const MESSAGE_OPEN_SAVED_PAGE = "OPEN_SAVED_PAGE";
@@ -93,6 +94,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return savePage({ url: tab.url, title: tab.title });
     }).then((result) => sendResponse({ page: result.page, alreadySaved: result.alreadySaved }))
       .catch((error) => sendResponse({ error: error.message }));
+    return true;
+  }
+
+  if (message.type === MESSAGE_SAVE_WINDOW_TABS) {
+    saveWindowTabs(message.windowId).then(
+      (result) => sendResponse(result),
+      (error) => sendResponse({ error: error.message }),
+    );
     return true;
   }
 
@@ -299,6 +308,71 @@ function isWebPageUrl(value) {
   } catch {
     return false;
   }
+}
+
+async function saveWindowTabs(windowId) {
+  if (!Number.isInteger(windowId)) throw new Error("The browser window is unavailable.");
+
+  const tabs = await chrome.tabs.query({ windowId });
+  const saveableTabs = tabs.filter((tab) => tab?.url && isWebPageUrl(tab.url));
+  if (!saveableTabs.length) throw new Error("There are no saveable web pages in this window.");
+
+  const state = await readState();
+  const folder = createUniqueWindowFolderName(state.folders);
+  state.folders = [...state.folders, folder];
+  const now = Date.now();
+  const pagesByUrl = new Map(state.pages.map((page) => [page.url, page]));
+  let addedCount = 0;
+  let alreadySavedCount = 0;
+
+  for (const tab of saveableTabs) {
+    const parsed = new URL(tab.url);
+    const url = parsed.href;
+    const existing = pagesByUrl.get(url);
+    if (existing) {
+      alreadySavedCount += 1;
+      existing.folder = folder;
+      existing.updatedAt = now;
+      existing.lastUsedAt = now;
+      existing.archivedAt = null;
+      continue;
+    }
+
+    const page = {
+      id: crypto.randomUUID(),
+      url,
+      title: (tab.title || parsed.hostname).slice(0, 500),
+      hostname: parsed.hostname,
+      origin: parsed.origin,
+      folder,
+      pinned: false,
+      createdAt: now,
+      updatedAt: now,
+      lastUsedAt: now,
+      archivedAt: null,
+    };
+    state.pages.unshift(page);
+    pagesByUrl.set(url, page);
+    addedCount += 1;
+  }
+
+  await writeState(state);
+  return {
+    folder,
+    savedCount: addedCount + alreadySavedCount,
+    addedCount,
+    alreadySavedCount,
+    skippedCount: tabs.length - saveableTabs.length,
+  };
+}
+
+function createUniqueWindowFolderName(folders) {
+  const existing = new Set(folders.map((folder) => folder.toLocaleLowerCase()));
+  if (!existing.has("this window")) return "This Window";
+
+  let suffix = 2;
+  while (existing.has(`this window ${suffix}`)) suffix += 1;
+  return `This Window ${suffix}`;
 }
 
 async function savePage({ url, title }) {

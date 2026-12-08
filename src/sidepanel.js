@@ -24,6 +24,7 @@ const elements = {
   windowTabSavedCount: document.querySelector("#window-tab-saved-count"),
   windowTabUnsavedCount: document.querySelector("#window-tab-unsaved-count"),
   windowTabList: document.querySelector("#window-tab-list"),
+  saveWindowTabs: document.querySelector("#save-window-tabs"),
   activePageSaved: document.querySelector("#active-page-saved"),
   saveActive: document.querySelector("#save-active"),
   saveActiveLabel: document.querySelector("#save-active-label"),
@@ -173,6 +174,8 @@ elements.saveActive.addEventListener("click", async () => {
   }
 });
 
+elements.saveWindowTabs.addEventListener("click", saveWindowTabs);
+
 elements.windowTabFilters.addEventListener("click", (event) => {
   const button = event.target.closest("[data-window-filter]");
   if (!button) return;
@@ -269,6 +272,7 @@ function renderWindowTabs() {
   const savedCount = windowTabs.filter((tab) => findSavedPageByUrl(state.pages, tab.url)).length;
   const unsavedCount = windowTabs.filter((tab) => normalizeWebPageUrl(tab.url) && !findSavedPageByUrl(state.pages, tab.url)).length;
   const counts = { all: windowTabs.length, saved: savedCount, unsaved: unsavedCount };
+  elements.saveWindowTabs.disabled = unsavedCount === 0 && savedCount === 0;
 
   elements.windowTabCount.textContent = `${windowTabs.length} ${windowTabs.length === 1 ? "TAB" : "TABS"}`;
   elements.windowTabAllCount.textContent = counts.all;
@@ -377,6 +381,35 @@ async function saveWindowTab(tab) {
     showToast(response.alreadySaved ? "Already saved in Pageport" : "Page saved to Pageport");
   } catch (error) {
     showToast(`Couldn't save this tab: ${error.message}`);
+  }
+}
+
+
+async function saveWindowTabs() {
+  if (elements.saveWindowTabs.disabled) return;
+  elements.saveWindowTabs.disabled = true;
+  elements.saveWindowTabs.textContent = "Saving…";
+
+  try {
+    const response = await chrome.runtime.sendMessage({
+      type: "SAVE_WINDOW_TABS",
+      windowId: windowTabsWindowId,
+    });
+    if (response?.error) {
+      showToast(response.error);
+      return;
+    }
+
+    state = await readState();
+    await refreshWindowTabs();
+    render();
+    const skipped = response.skippedCount ? ` · ${response.skippedCount} unsupported tabs skipped` : "";
+    showToast(`${response.savedCount} pages saved to ${response.folder}${skipped}`);
+  } catch (error) {
+    showToast(`Couldn't save this window: ${error.message}`);
+  } finally {
+    elements.saveWindowTabs.disabled = false;
+    elements.saveWindowTabs.textContent = "Save all";
   }
 }
 
