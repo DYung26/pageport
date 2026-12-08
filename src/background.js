@@ -316,6 +316,7 @@ async function saveWindowTabs(windowId) {
   const tabs = await chrome.tabs.query({ windowId });
   const saveableTabs = tabs.filter((tab) => tab?.url && isWebPageUrl(tab.url));
   if (!saveableTabs.length) throw new Error("There are no saveable web pages in this window.");
+  const uniqueSaveableTabs = [...new Map(saveableTabs.map((tab) => [new URL(tab.url).href, tab])).values()];
 
   const state = await readState();
   const folder = createUniqueWindowFolderName(state.folders);
@@ -325,7 +326,7 @@ async function saveWindowTabs(windowId) {
   let addedCount = 0;
   let alreadySavedCount = 0;
 
-  for (const tab of saveableTabs) {
+  for (const tab of uniqueSaveableTabs) {
     const parsed = new URL(tab.url);
     const url = parsed.href;
     const existing = pagesByUrl.get(url);
@@ -338,19 +339,7 @@ async function saveWindowTabs(windowId) {
       continue;
     }
 
-    const page = {
-      id: crypto.randomUUID(),
-      url,
-      title: (tab.title || parsed.hostname).slice(0, 500),
-      hostname: parsed.hostname,
-      origin: parsed.origin,
-      folder,
-      pinned: false,
-      createdAt: now,
-      updatedAt: now,
-      lastUsedAt: now,
-      archivedAt: null,
-    };
+    const page = createPageRecord({ url, title: tab.title, folder, now });
     state.pages.unshift(page);
     pagesByUrl.set(url, page);
     addedCount += 1;
@@ -375,6 +364,23 @@ function createUniqueWindowFolderName(folders) {
   return `This Window ${suffix}`;
 }
 
+function createPageRecord({ url, title, folder, now }) {
+  const parsed = new URL(url);
+  return {
+    id: crypto.randomUUID(),
+    url: parsed.href,
+    title: (title || parsed.hostname).slice(0, 500),
+    hostname: parsed.hostname,
+    origin: parsed.origin,
+    folder,
+    pinned: false,
+    createdAt: now,
+    updatedAt: now,
+    lastUsedAt: now,
+    archivedAt: null,
+  };
+}
+
 async function savePage({ url, title }) {
   const parsed = new URL(url);
   if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Only web pages can be saved.");
@@ -383,20 +389,7 @@ async function savePage({ url, title }) {
   const existing = state.pages.find((page) => page.url === parsed.href);
   if (existing) return { page: existing, alreadySaved: true };
 
-  const now = Date.now();
-  const page = {
-    id: crypto.randomUUID(),
-    url: parsed.href,
-    title: title || parsed.hostname,
-    hostname: parsed.hostname,
-    origin: parsed.origin,
-    folder: "General",
-    pinned: false,
-    createdAt: now,
-    updatedAt: now,
-    lastUsedAt: now,
-    archivedAt: null,
-  };
+  const page = createPageRecord({ url: parsed.href, title, folder: "General", now: Date.now() });
 
   state.pages = [page, ...state.pages];
   await writeState(state);

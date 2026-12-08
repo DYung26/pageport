@@ -408,8 +408,8 @@ async function saveWindowTabs() {
   } catch (error) {
     showToast(`Couldn't save this window: ${error.message}`);
   } finally {
-    elements.saveWindowTabs.disabled = false;
     elements.saveWindowTabs.textContent = "Save all";
+    renderWindowTabs();
   }
 }
 

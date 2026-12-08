@@ -10,8 +10,9 @@ test("saves all web tabs in one unique folder, reuses saved pages, and skips bro
   const message = createEvent();
   const tabs = [
     { id: 1, windowId: 12, url: "https://one.example/path", title: "One" },
-    { id: 2, windowId: 12, url: "https://two.example/", title: "Two" },
-    { id: 3, windowId: 12, url: "chrome://settings/", title: "Settings" },
+    { id: 2, windowId: 12, url: "https://one.example/path", title: "One duplicate tab" },
+    { id: 3, windowId: 12, url: "https://two.example/", title: "Two" },
+    { id: 4, windowId: 12, url: "chrome://settings/", title: "Settings" },
   ];
   const archivedPage = {
     id: "existing", url: "https://one.example/path", title: "One old", hostname: "one.example",
