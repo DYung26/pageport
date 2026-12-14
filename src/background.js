@@ -82,7 +82,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     getActiveTab(message.windowId).then((tab) => {
       if (!tab?.url) throw new Error("The active tab has no saveable URL.");
       return savePage({ url: tab.url, title: tab.title });
-    }).then((result) => sendResponse({ page: result.page, alreadySaved: result.alreadySaved }))
+    }).then((result) => sendResponse({ page: result.page, alreadySaved: result.alreadySaved, restored: result.restored === true }))
       .catch((error) => sendResponse({ error: error.message }));
     return true;
   }
@@ -91,7 +91,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     getTabInWindow(message.tabId, message.windowId).then((tab) => {
       if (!tab?.url || !isWebPageUrl(tab.url)) throw new Error("Only web pages can be saved.");
       return savePage({ url: tab.url, title: tab.title });
-    }).then((result) => sendResponse({ page: result.page, alreadySaved: result.alreadySaved }))
+    }).then((result) => sendResponse({ page: result.page, alreadySaved: result.alreadySaved, restored: result.restored === true }))
       .catch((error) => sendResponse({ error: error.message }));
     return true;
   }
@@ -307,7 +307,15 @@ async function savePage({ url, title }) {
 
   const state = await readState();
   const existing = state.pages.find((page) => page.url === parsed.href);
-  if (existing) return { page: existing, alreadySaved: true };
+  if (existing) {
+    if (existing.archivedAt === null) return { page: existing, alreadySaved: true };
+
+    const now = Date.now();
+    const page = { ...existing, updatedAt: now, lastUsedAt: now, archivedAt: null };
+    state.pages = state.pages.map((item) => item.id === existing.id ? page : item);
+    await writeState(state);
+    return { page, alreadySaved: true, restored: true };
+  }
 
   const now = Date.now();
   const page = {
@@ -333,6 +341,7 @@ function notifyPageSaveResult(result) {
   void chrome.runtime.sendMessage({
     type: MESSAGE_PAGE_SAVE_RESULT,
     alreadySaved: result.alreadySaved,
+    ...(result.restored ? { restored: true } : {}),
   }).catch(() => {
     // The Pageport UI may be closed; the save operation itself has already completed.
   });
