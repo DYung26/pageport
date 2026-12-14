@@ -115,7 +115,7 @@ document.addEventListener("visibilitychange", () => {
 
 chrome.runtime.onMessage.addListener((message) => {
   if (message.type !== "PAGE_SAVE_RESULT") return;
-  showToast(message.alreadySaved ? "Already saved in Pageport" : "Page saved to Pageport");
+  showToast(message.restored ? "Page restored in Pageport" : message.alreadySaved ? "Already saved in Pageport" : "Page saved to Pageport");
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {
@@ -167,7 +167,7 @@ elements.saveActive.addEventListener("click", async () => {
     if (response?.error) return showToast(response.error);
     await refreshActivePage();
     render();
-    showToast(response?.alreadySaved ? "Already saved in Pageport" : "Page saved to Pageport");
+    showToast(response?.restored ? "Page restored in Pageport" : response?.alreadySaved ? "Already saved in Pageport" : "Page saved to Pageport");
   } catch (error) {
     showToast(`Couldn't save this page: ${error.message}`);
   }
@@ -374,7 +374,7 @@ async function saveWindowTab(tab) {
     state = await readState();
     await refreshWindowTabs();
     render();
-    showToast(response.alreadySaved ? "Already saved in Pageport" : "Page saved to Pageport");
+    showToast(response.restored ? "Page restored in Pageport" : response.alreadySaved ? "Already saved in Pageport" : "Page saved to Pageport");
   } catch (error) {
     showToast(`Couldn't save this tab: ${error.message}`);
   }
