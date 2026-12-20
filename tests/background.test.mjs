@@ -313,6 +313,33 @@ test("routes normal browser actions to the side panel and isolates Pageport wind
   assert.equal(storageWrites, writesBeforeDuplicateSave, "saving an already-active page does not write storage");
 
   const originalNormalUrl = normalTab.url;
+  normalTab.url = "https://github.com/dyung26";
+  const githubProfileSave = await sendMessage({ type: "SAVE_ACTIVE_PAGE" });
+  assert.equal(githubProfileSave.alreadySaved, false);
+  const githubPageCount = storedState.pages.length;
+  const writesBeforeGitHubCaseVariant = storageWrites;
+
+  normalTab.url = "https://github.com/DYung26";
+  const githubCaseVariantSave = await sendMessage({ type: "SAVE_ACTIVE_PAGE" });
+  assert.equal(githubCaseVariantSave.alreadySaved, true);
+  assert.equal(githubCaseVariantSave.page.url, "https://github.com/dyung26");
+  assert.equal(storedState.pages.length, githubPageCount, "case variants of a GitHub profile do not create duplicates");
+  assert.equal(storageWrites, writesBeforeGitHubCaseVariant, "case-variant duplicate saves do not write storage");
+
+  const archivedGitHubPage = storedState.pages.find((page) => page.url === "https://github.com/dyung26");
+  archivedGitHubPage.archivedAt = Date.now() - 1000;
+  archivedGitHubPage.folder = "Research";
+  archivedGitHubPage.pinned = true;
+  const writesBeforeGitHubRestore = storageWrites;
+  const restoredGitHubCaseVariant = await sendMessage({ type: "SAVE_ACTIVE_PAGE" });
+  assert.equal(restoredGitHubCaseVariant.restored, true);
+  assert.equal(restoredGitHubCaseVariant.page.id, archivedGitHubPage.id);
+  assert.equal(restoredGitHubCaseVariant.page.archivedAt, null);
+  assert.equal(restoredGitHubCaseVariant.page.folder, "Research");
+  assert.equal(restoredGitHubCaseVariant.page.pinned, true);
+  assert.equal(storedState.pages.length, githubPageCount);
+  assert.equal(storageWrites, writesBeforeGitHubRestore + 1);
+  normalTab.url = originalNormalUrl;
   normalTab.url = "chrome://settings";
   const rejectedSave = await sendMessage({ type: "SAVE_ACTIVE_PAGE" });
   assert.equal(rejectedSave.error, "Only web pages can be saved.");
