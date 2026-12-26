@@ -292,14 +292,25 @@ test("routes normal browser actions to the side panel and isolates Pageport wind
     : page);
   normalTab.title = "Example docs updated";
   const existingPage = structuredClone(storedState.pages.find((page) => page.url === normalTab.url));
+  const writesBeforeRestore = storageWrites;
+  const restoredSave = await sendMessage({ type: "SAVE_ACTIVE_PAGE" });
+  assert.equal(storedState.pages.length, 4, "saving an existing URL does not duplicate it");
+  assert.equal(restoredSave.alreadySaved, true);
+  assert.equal(restoredSave.restored, true);
+  assert.equal(restoredSave.page.id, existingPage.id, "restoring keeps the existing record identity");
+  assert.equal(restoredSave.page.archivedAt, null, "saving an archived page restores it to the active library");
+  assert.ok(restoredSave.page.lastUsedAt >= existingPage.lastUsedAt);
+  assert.equal(restoredSave.page.updatedAt, restoredSave.page.lastUsedAt);
+  assert.equal(restoredSave.page.folder, "Research", "restoring preserves the existing folder");
+  assert.equal(restoredSave.page.pinned, true, "restoring preserves the pinned state");
+  assert.equal(storageWrites, writesBeforeRestore + 1, "restoring an archived page persists the status change");
+
   const stateBeforeDuplicateSave = structuredClone(storedState);
   const writesBeforeDuplicateSave = storageWrites;
   const duplicateSave = await sendMessage({ type: "SAVE_ACTIVE_PAGE" });
-  assert.equal(storedState.pages.length, 4, "saving an existing URL does not duplicate it");
-  assert.equal(duplicateSave.alreadySaved, true);
-  assert.deepEqual(duplicateSave.page, existingPage, "the existing record is returned unchanged");
-  assert.deepEqual(storedState, stateBeforeDuplicateSave, "title, folder, pin, archive state, and timestamps stay untouched");
-  assert.equal(storageWrites, writesBeforeDuplicateSave, "duplicate saves do not write storage");
+  assert.deepEqual(duplicateSave.page, stateBeforeDuplicateSave.pages.find((page) => page.url === normalTab.url));
+  assert.deepEqual(storedState, stateBeforeDuplicateSave, "saving an already-active page leaves its metadata untouched");
+  assert.equal(storageWrites, writesBeforeDuplicateSave, "saving an already-active page does not write storage");
 
   const originalNormalUrl = normalTab.url;
   normalTab.url = "chrome://settings";
@@ -312,10 +323,14 @@ test("routes normal browser actions to the side panel and isolates Pageport wind
   const shortcutSaved = storedState.pages.find((page) => page.url === normalTab.url);
   assert.ok(shortcutSaved);
   assert.deepEqual(runtimeMessages.at(-1), { type: "PAGE_SAVE_RESULT", alreadySaved: false });
+  const archivedShortcutSave = storedState.pages.find((page) => page.url === normalTab.url);
+  archivedShortcutSave.archivedAt = Date.now() - 1000;
   normalTab.title = "Renamed after first save";
   await command.listeners[0]("save-current-page", normalTab);
-  assert.equal(storedState.pages.find((page) => page.url === normalTab.url).title, shortcutSaved.title);
-  assert.deepEqual(runtimeMessages.at(-1), { type: "PAGE_SAVE_RESULT", alreadySaved: true });
+  const restoredShortcutSave = storedState.pages.find((page) => page.url === normalTab.url);
+  assert.equal(restoredShortcutSave.title, shortcutSaved.title);
+  assert.equal(restoredShortcutSave.archivedAt, null, "the keyboard shortcut restores an archived page");
+  assert.deepEqual(runtimeMessages.at(-1), { type: "PAGE_SAVE_RESULT", alreadySaved: true, restored: true });
 
   await contextMenuClicked.listeners[0]({ linkUrl: "https://docs.example.org/help", linkText: "Help centre" }, normalTab);
   const contextMenuSaved = storedState.pages.find((page) => page.url === "https://docs.example.org/help");
