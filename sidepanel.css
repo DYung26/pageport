@@ -59,7 +59,10 @@ h1 { font: 800 29px/1.08 "Segoe UI", sans-serif; letter-spacing: -1.2px; margin-
 .window-tabs-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .window-tabs-heading h2 { margin: 0 0 3px; font: 700 13px "Segoe UI", sans-serif; }
 .window-tabs-heading p { margin: 0; color: var(--muted); font-size: 9px; }
-.window-tabs-heading > span { flex: 0 0 auto; color: var(--quiet); font-size: 8px; font-weight: 700; letter-spacing: .8px; }
+.window-tabs-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 9px; }
+.window-tabs-actions > span { color: var(--quiet); font-size: 8px; font-weight: 700; letter-spacing: .8px; }
+.save-window-button { padding: 7px 9px; font-size: 9px; }
+.save-window-button:disabled { cursor: wait; opacity: .55; }
 .window-tab-filters { display: flex; gap: 5px; margin: 10px 0 8px; }
 .window-tab-filter { display: inline-flex; align-items: center; gap: 5px; border: 1px solid transparent; border-radius: 6px; padding: 6px 8px; background: transparent; color: var(--muted); font-size: 9px; }
 .window-tab-filter:hover { color: var(--ink); }

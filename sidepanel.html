@@ -52,7 +52,10 @@
               <h2>This window</h2>
               <p>Tabs open in this browser window</p>
             </div>
-            <span id="window-tab-count" role="status" aria-live="polite">0 TABS</span>
+            <div class="window-tabs-actions">
+              <button class="save-button save-window-button" id="save-window-tabs" type="button">Save all</button>
+              <span id="window-tab-count" role="status" aria-live="polite">0 TABS</span>
+            </div>
           </div>
           <div class="window-tab-filters" id="window-tab-filters" role="group" aria-label="Filter window tabs">
             <button class="window-tab-filter active" data-window-filter="all" type="button" aria-pressed="true">All <span id="window-tab-all-count">0</span></button>
