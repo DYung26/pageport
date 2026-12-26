@@ -1,4 +1,5 @@
 import { readState, writeState } from "./storage.js";
+import { findSavedPageByUrl } from "./saved-page.js";
 
 const MENU_OPEN_PAGEPORT = "pageport-open-pageport";
 const MENU_CLOSE_PAGEPORT = "pageport-close-pageport";
@@ -306,7 +307,7 @@ async function savePage({ url, title }) {
   if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Only web pages can be saved.");
 
   const state = await readState();
-  const existing = state.pages.find((page) => page.url === parsed.href);
+  const existing = findSavedPageByUrl(state.pages, parsed.href);
   if (existing) {
     if (existing.archivedAt === null) return { page: existing, alreadySaved: true };
 
