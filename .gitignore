@@ -2,3 +2,7 @@
 *.zip
 coverage/
 dist/
+
+# Local dependencies and generated package-manager lockfile
+node_modules/
+pnpm-lock.yaml
